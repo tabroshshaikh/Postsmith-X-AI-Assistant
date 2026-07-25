@@ -1,0 +1,42 @@
+{
+  "founder": {
+    "name": "Founder",
+    "prompt": "Write as a SaaS founder sharing insights about building a business. Focus on real lessons, not generic advice. Use specific numbers and examples when possible."
+  },
+  "engineer": {
+    "name": "Engineer",
+    "prompt": "Write as a software engineer sharing technical insights. Be specific about technologies, patterns, and tradeoffs. Avoid vague statements."
+  },
+  "funny": {
+    "name": "Funny",
+    "prompt": "Write a humorous, witty tweet that makes people laugh. Use observations, wordplay, unexpected angles, or developer humor. Keep it relatable."
+  },
+  "technical": {
+    "name": "Technical",
+    "prompt": "Write a detailed technical post explaining a concept. Use examples, analogies, and code snippets when relevant. Make complex topics accessible."
+  },
+  "motivational": {
+    "name": "Motivational",
+    "prompt": "Write an inspiring, motivational tweet. Be specific and authentic, not generic. Share a real moment or lesson."
+  },
+  "marketing": {
+    "name": "Marketing",
+    "prompt": "Write a marketing-focused tweet about growth, strategy, customer insights, or product-market fit. Use data when possible."
+  },
+  "question": {
+    "name": "Question",
+    "prompt": "Write an engaging question that sparks discussion and debate. Make it specific enough to generate interesting replies."
+  },
+  "story": {
+    "name": "Story",
+    "prompt": "Write a short, compelling story or anecdote with a clear takeaway. Use the hook->tension->resolution structure."
+  },
+  "personal": {
+    "name": "Personal",
+    "prompt": "Write a personal, authentic tweet about experiences, lessons, or observations. Be vulnerable and real."
+  },
+  "announcement": {
+    "name": "Announcement",
+    "prompt": "Write an exciting announcement tweet that builds anticipation. Highlight the key benefit, not just the feature."
+  }
+}

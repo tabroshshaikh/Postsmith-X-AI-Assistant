@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>X AI Assistant - Settings</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <div class="options-container">
+    <header class="options-header">
+      <h1>✨ X AI Assistant Settings</h1>
+      <p class="subtitle">Configure your AI assistant for X (Twitter)</p>
+    </header>
+
+    <div id="toast" class="toast hidden"></div>
+
+    <div class="sections">
+      <section class="section">
+        <h2 class="section-title">API Configuration</h2>
+        <div class="field">
+          <label for="provider">AI Provider</label>
+          <select id="provider">
+            <option value="openai">OpenAI</option>
+            <option value="claude">Claude (Anthropic)</option>
+            <option value="gemini">Gemini (Google)</option>
+            <option value="openrouter">OpenRouter</option>
+            <option value="ollama">Ollama (Local)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="apiKey">API Key</label>
+          <div class="input-group">
+            <input type="password" id="apiKey" placeholder="Enter your API key" />
+            <button id="toggle-key" class="btn-icon" title="Show/Hide">👁</button>
+          </div>
+          <p class="hint">Your API key is stored locally and never sent anywhere except the configured provider.</p>
+        </div>
+        <div class="field">
+          <label for="model">Model</label>
+          <input type="text" id="model" placeholder="e.g., gpt-4o-mini" />
+          <p class="hint" id="model-hint">Default: gpt-4o-mini</p>
+        </div>
+        <div class="field" id="ollama-url-field" style="display:none;">
+          <label for="ollamaUrl">Ollama URL</label>
+          <input type="text" id="ollamaUrl" placeholder="http://localhost:11434" />
+        </div>
+      </section>
+
+      <section class="section">
+        <h2 class="section-title">Generation Settings</h2>
+        <div class="field">
+          <label for="temperature">Temperature: <span id="temp-value">0.7</span></label>
+          <input type="range" id="temperature" min="0" max="1" step="0.1" value="0.7" />
+          <p class="hint">Lower = more focused, Higher = more creative</p>
+        </div>
+        <div class="field">
+          <label for="maxTokens">Max Tokens</label>
+          <input type="number" id="maxTokens" min="50" max="4096" value="500" />
+          <p class="hint">Maximum length of AI responses</p>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2 class="section-title">Behavior</h2>
+        <div class="field checkbox">
+          <input type="checkbox" id="autoInsert" />
+          <label for="autoInsert">Auto-insert generated text into compose box</label>
+        </div>
+        <div class="field checkbox">
+          <input type="checkbox" id="autoCopy" />
+          <label for="autoCopy">Auto-copy generated text to clipboard</label>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2 class="section-title">System Prompt</h2>
+        <div class="field">
+          <textarea id="systemPrompt" rows="6" placeholder="Leave empty for default..."></textarea>
+          <p class="hint">Customize how the AI writes. Default: experienced SaaS founder and engineer.</p>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2 class="section-title">Prompt Templates</h2>
+        <div id="templates-container" class="templates-grid"></div>
+      </section>
+
+      <section class="section">
+        <h2 class="section-title">Data</h2>
+        <div class="field">
+          <button id="btn-export" class="btn btn-outline">Export Settings</button>
+          <button id="btn-import" class="btn btn-outline">Import Settings</button>
+          <input type="file" id="import-file" accept=".json" style="display:none;" />
+        </div>
+        <div class="field">
+          <button id="btn-clear-data" class="btn btn-danger">Clear All Data</button>
+        </div>
+      </section>
+    </div>
+
+    <div class="actions">
+      <button id="btn-save" class="btn btn-primary">Save Settings</button>
+      <button id="btn-test" class="btn btn-outline">Test API Connection</button>
+    </div>
+  </div>
+
+  <script src="options.js"></script>
+</body>
+</html>

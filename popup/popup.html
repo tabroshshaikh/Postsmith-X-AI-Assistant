@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>X AI Assistant</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="popup-container">
+    <header class="popup-header">
+      <div class="logo">✨ X AI Assistant</div>
+      <div class="header-actions">
+        <button id="btn-settings" class="icon-btn" title="Settings">⚙️</button>
+      </div>
+    </header>
+
+    <div id="status-bar" class="status-bar hidden">
+      <span id="status-text"></span>
+      <button id="status-close" class="icon-btn-sm">✕</button>
+    </div>
+
+    <div id="view-main" class="view active">
+      <div class="card">
+        <div class="card-title">Quick Actions</div>
+        <div class="action-grid">
+          <button class="action-btn" data-action="generate">
+            <span class="action-icon">✨</span>
+            <span>Generate Tweet</span>
+          </button>
+          <button class="action-btn" data-action="thread">
+            <span class="action-icon">🧵</span>
+            <span>Thread</span>
+          </button>
+          <button class="action-btn" data-action="reply">
+            <span class="action-icon">💬</span>
+            <span>AI Reply</span>
+          </button>
+          <button class="action-btn" data-action="post-now">
+            <span class="action-icon">📤</span>
+            <span>Post Now</span>
+          </button>
+          <button class="action-btn" data-action="reply-queue">
+            <span class="action-icon">📨</span>
+            <span>Reply Queue</span>
+          </button>
+          <button class="action-btn" data-action="timeline">
+            <span class="action-icon">📊</span>
+            <span>Analyze TL</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Automation Status</div>
+        <div id="automation-status" class="automation-status">
+          <div class="status-step" data-step="idle">
+            <span class="status-icon">⏳</span>
+            <span class="status-text">Ready</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Today's Schedule</div>
+        <div id="today-schedule" class="schedule-list">
+          <p class="empty-state">Loading schedule...</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Queue</div>
+        <div id="queue-stats" class="stat-row">
+          <div class="stat">
+            <span class="stat-value" id="stat-pending">0</span>
+            <span class="stat-label">Pending</span>
+          </div>
+          <div class="stat">
+            <span class="stat-value" id="stat-sent">0</span>
+            <span class="stat-label">Sent</span>
+          </div>
+          <div class="stat">
+            <span class="stat-value" id="stat-replies">0</span>
+            <span class="stat-label">Replies</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="popup-footer">
+      <button id="btn-auto-post" class="footer-btn primary">📤 Auto Post</button>
+      <button id="btn-auto-reply" class="footer-btn">📨 Auto Reply</button>
+    </footer>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

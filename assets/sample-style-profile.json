@@ -1,0 +1,23 @@
+{
+  "tone": "Confident, technical, and slightly irreverent. Mixes professional insights with casual observations.",
+  "vocabulary": "Technical but accessible. Uses industry terms naturally without over-explaining.",
+  "emojiUsage": "Sparingly - 1-2 per tweet max. Often none. Never decorative.",
+  "avgSentenceLength": "12-18 words. Punchy and direct.",
+  "humorLevel": "medium",
+  "technicalDepth": "high",
+  "commonPatterns": [
+    "Opens with a bold claim or observation",
+    "Uses '...' to create suspense before the punchline",
+    "Shares specific metrics or numbers when available",
+    "Ends with a question to drive engagement",
+    "Uses line breaks for emphasis"
+  ],
+  "avoidPatterns": [
+    "Generic motivational quotes",
+    "Hashtags (unless specifically relevant)",
+    "Excessive emojis",
+    "Starting sentences with 'I think'",
+    "Vague statements without examples"
+  ],
+  "sampleVoice": "Most developers underestimate the power of boring technology.\n\nWe switched from Next.js to plain PHP.\n\nResult: 40% faster load times, 60% fewer bugs, and our junior dev shipped features in days instead of weeks.\n\nSometimes the unglamorous choice is the right one."
+}
