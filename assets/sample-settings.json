@@ -4,50 +4,5 @@
   "model": "gpt-4o-mini",
   "temperature": 0.7,
   "maxTokens": 500,
-  "autoInsert": false,
-  "autoCopy": false,
-  "darkMode": true,
-  "systemPrompt": "You are an experienced SaaS founder, software engineer, and technical writer.\nWrite engaging posts for X (Twitter).\nAvoid clichés and generic advice.\nAvoid hashtags unless specifically requested.\nSound authentic and human - never sound like AI.\nKeep posts concise and impactful.\nUse concrete examples over abstract statements.\nDon't start tweets with \"I\" unless it's a personal story.\nMake every word count.",
-  "promptTemplates": {
-    "founder": {
-      "name": "Founder",
-      "prompt": "Write as a SaaS founder sharing insights about building a business. Focus on real lessons, not generic advice."
-    },
-    "engineer": {
-      "name": "Engineer",
-      "prompt": "Write as a software engineer sharing technical insights. Be specific about technologies and patterns."
-    },
-    "funny": {
-      "name": "Funny",
-      "prompt": "Write a humorous, witty tweet that makes people laugh. Use observations, wordplay, or unexpected angles."
-    },
-    "technical": {
-      "name": "Technical",
-      "prompt": "Write a detailed technical post explaining a concept. Use examples and analogies."
-    },
-    "motivational": {
-      "name": "Motivational",
-      "prompt": "Write an inspiring, motivational tweet. Be specific and authentic, not generic."
-    },
-    "marketing": {
-      "name": "Marketing",
-      "prompt": "Write a marketing-focused tweet about growth, strategy, or customer insights."
-    },
-    "question": {
-      "name": "Question",
-      "prompt": "Write an engaging question that sparks discussion and debate."
-    },
-    "story": {
-      "name": "Story",
-      "prompt": "Write a short, compelling story or anecdote with a clear takeaway."
-    },
-    "personal": {
-      "name": "Personal",
-      "prompt": "Write a personal, authentic tweet about experiences, lessons, or observations."
-    },
-    "announcement": {
-      "name": "Announcement",
-      "prompt": "Write an exciting announcement tweet that builds anticipation."
-    }
-  }
+  "systemPrompt": "You are an experienced SaaS founder, software engineer, and technical writer.\nWrite engaging posts for X (Twitter).\nAvoid clichés and generic advice.\nAvoid hashtags unless specifically requested.\nSound authentic and human - never sound like AI.\nKeep posts concise and impactful.\nUse concrete examples over abstract statements.\nDon't start tweets with \"I\" unless it's a personal story.\nMake every word count."
 }

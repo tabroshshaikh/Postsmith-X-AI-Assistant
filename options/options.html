@@ -3,105 +3,144 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>X AI Assistant - Settings</title>
+  <title>Postsmith - Settings</title>
   <link rel="stylesheet" href="options.css">
 </head>
 <body>
   <div class="options-container">
     <header class="options-header">
-      <h1>✨ X AI Assistant Settings</h1>
-      <p class="subtitle">Configure your AI assistant for X (Twitter)</p>
+      <h1>Postsmith Settings</h1>
+      <p class="subtitle">Configure your AI assistant for X (Twitter) — saved only in your browser, no backend.</p>
     </header>
 
     <div id="toast" class="toast hidden"></div>
 
-    <div class="sections">
-      <section class="section">
-        <h2 class="section-title">API Configuration</h2>
-        <div class="field">
-          <label for="provider">AI Provider</label>
-          <select id="provider">
-            <option value="openai">OpenAI</option>
-            <option value="claude">Claude (Anthropic)</option>
-            <option value="gemini">Gemini (Google)</option>
-            <option value="openrouter">OpenRouter</option>
-            <option value="ollama">Ollama (Local)</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="apiKey">API Key</label>
-          <div class="input-group">
-            <input type="password" id="apiKey" placeholder="Enter your API key" />
-            <button id="toggle-key" class="btn-icon" title="Show/Hide">👁</button>
+    <div class="options-layout">
+      <aside class="sidebar">
+        <nav class="side-nav">
+          <button class="nav-btn active" data-section="api">🔑 API Settings</button>
+          <button class="nav-btn" data-section="topics">🏷️ Topics</button>
+          <button class="nav-btn" data-section="posts">📅 Post Management</button>
+          <button class="nav-btn" data-section="replies">💬 Reply Types</button>
+        </nav>
+        <p class="hint sidebar-note">Every change here is stored client-side only (`chrome.storage.local`). Nothing is sent to a backend — API calls go directly from your browser to the provider you configure.</p>
+      </aside>
+
+      <main class="options-main">
+        <section class="page-section active" id="section-api">
+          <div class="section">
+            <h2 class="section-title">API Configuration</h2>
+            <div class="field">
+              <label for="provider">AI Provider</label>
+              <select id="provider">
+                <option value="openai">OpenAI</option>
+                <option value="openai-compatible">OpenAI-Compatible API (custom)</option>
+                <option value="claude">Claude (Anthropic)</option>
+                <option value="gemini">Gemini (Google)</option>
+                <option value="openrouter">OpenRouter</option>
+                <option value="ollama">Ollama (Local)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="apiKey">API Key</label>
+              <div class="input-group">
+                <input type="password" id="apiKey" placeholder="Enter your API key" />
+                <button id="toggle-key" class="btn-icon" title="Show/Hide">👁</button>
+              </div>
+              <p class="hint">Your API key is stored locally and never sent anywhere except the configured provider.</p>
+            </div>
+            <div class="field">
+              <label for="model">Model</label>
+              <input type="text" id="model" placeholder="e.g., gpt-4o-mini" />
+              <p class="hint" id="model-hint">Default: gpt-4o-mini</p>
+            </div>
+            <div class="field" id="base-url-field" style="display:none;">
+              <label for="baseUrl">Base URL</label>
+              <input type="text" id="baseUrl" placeholder="https://api.deepseek.com/v1" />
+              <p class="hint">OpenAI-style endpoint, e.g. https://api.deepseek.com/v1, https://api.groq.com/openai/v1, or http://localhost:1234/v1 (LM Studio). Leave API key empty only for local servers that don't require one.</p>
+            </div>
+            <div class="field" id="ollama-url-field" style="display:none;">
+              <label for="ollamaUrl">Ollama URL</label>
+              <input type="text" id="ollamaUrl" placeholder="http://localhost:11434" />
+            </div>
           </div>
-          <p class="hint">Your API key is stored locally and never sent anywhere except the configured provider.</p>
-        </div>
-        <div class="field">
-          <label for="model">Model</label>
-          <input type="text" id="model" placeholder="e.g., gpt-4o-mini" />
-          <p class="hint" id="model-hint">Default: gpt-4o-mini</p>
-        </div>
-        <div class="field" id="ollama-url-field" style="display:none;">
-          <label for="ollamaUrl">Ollama URL</label>
-          <input type="text" id="ollamaUrl" placeholder="http://localhost:11434" />
-        </div>
-      </section>
 
-      <section class="section">
-        <h2 class="section-title">Generation Settings</h2>
-        <div class="field">
-          <label for="temperature">Temperature: <span id="temp-value">0.7</span></label>
-          <input type="range" id="temperature" min="0" max="1" step="0.1" value="0.7" />
-          <p class="hint">Lower = more focused, Higher = more creative</p>
-        </div>
-        <div class="field">
-          <label for="maxTokens">Max Tokens</label>
-          <input type="number" id="maxTokens" min="50" max="4096" value="500" />
-          <p class="hint">Maximum length of AI responses</p>
-        </div>
-      </section>
+          <div class="section">
+            <h2 class="section-title">Generation Settings</h2>
+            <div class="field">
+              <label for="temperature">Temperature: <span id="temp-value">0.7</span></label>
+              <input type="range" id="temperature" min="0" max="1" step="0.1" value="0.7" />
+              <p class="hint">Lower = more focused, Higher = more creative</p>
+            </div>
+            <div class="field">
+              <label for="maxTokens">Max Tokens</label>
+              <input type="number" id="maxTokens" min="50" max="4096" value="500" />
+              <p class="hint">Maximum length of AI responses</p>
+            </div>
+          </div>
 
-      <section class="section">
-        <h2 class="section-title">Behavior</h2>
-        <div class="field checkbox">
-          <input type="checkbox" id="autoInsert" />
-          <label for="autoInsert">Auto-insert generated text into compose box</label>
-        </div>
-        <div class="field checkbox">
-          <input type="checkbox" id="autoCopy" />
-          <label for="autoCopy">Auto-copy generated text to clipboard</label>
-        </div>
-      </section>
+          <div class="section">
+            <h2 class="section-title">System Prompt</h2>
+            <div class="field">
+              <textarea id="systemPrompt" rows="6" placeholder="Leave empty for default..."></textarea>
+              <p class="hint">Customize how the AI writes. Default: experienced SaaS founder and engineer.</p>
+            </div>
+          </div>
 
-      <section class="section">
-        <h2 class="section-title">System Prompt</h2>
-        <div class="field">
-          <textarea id="systemPrompt" rows="6" placeholder="Leave empty for default..."></textarea>
-          <p class="hint">Customize how the AI writes. Default: experienced SaaS founder and engineer.</p>
-        </div>
-      </section>
+          <div class="section">
+            <h2 class="section-title">Data</h2>
+            <div class="field">
+              <button id="btn-export" class="btn btn-outline">Export Settings</button>
+              <button id="btn-import" class="btn btn-outline">Import Settings</button>
+              <input type="file" id="import-file" accept=".json" style="display:none;" />
+            </div>
+            <div class="field">
+              <button id="btn-clear-data" class="btn btn-danger">Clear All Data</button>
+            </div>
+          </div>
 
-      <section class="section">
-        <h2 class="section-title">Prompt Templates</h2>
-        <div id="templates-container" class="templates-grid"></div>
-      </section>
+          <div class="actions">
+            <button id="btn-save" class="btn btn-primary">Save Settings</button>
+            <button id="btn-test" class="btn btn-outline">Test API Connection</button>
+          </div>
+        </section>
 
-      <section class="section">
-        <h2 class="section-title">Data</h2>
-        <div class="field">
-          <button id="btn-export" class="btn btn-outline">Export Settings</button>
-          <button id="btn-import" class="btn btn-outline">Import Settings</button>
-          <input type="file" id="import-file" accept=".json" style="display:none;" />
-        </div>
-        <div class="field">
-          <button id="btn-clear-data" class="btn btn-danger">Clear All Data</button>
-        </div>
-      </section>
-    </div>
+        <section class="page-section" id="section-topics">
+          <div class="section">
+            <h2 class="section-title">Topics</h2>
+            <p class="hint section-hint">These appear as quick-select chips in the Generate Tweet dialog. Defaults (Everyday Life, Motivation, Personal Story, Question to Audience, Useful Tip) are used until you save your own list. Untick to hide a topic without deleting it. Changes save immediately to this browser only.</p>
+            <div id="topics-list" class="manager-list"></div>
+            <div class="manager-actions">
+              <button id="btn-add-topic" class="btn btn-outline">+ Add Topic</button>
+              <button id="btn-reset-topics" class="btn btn-outline">Reset to Defaults</button>
+            </div>
+          </div>
+        </section>
 
-    <div class="actions">
-      <button id="btn-save" class="btn btn-primary">Save Settings</button>
-      <button id="btn-test" class="btn btn-outline">Test API Connection</button>
+        <section class="page-section" id="section-posts">
+          <div class="section">
+            <h2 class="section-title">Post Management</h2>
+            <p class="hint section-hint">Scheduled posts used by Auto Post and shown in the popup's Today&apos;s Schedule. Each post has a date and a post number (shown in date order). Disabled posts are skipped by Auto Post. No default posts are bundled — this list starts empty; add your own. Changes save immediately to this browser only.</p>
+            <div id="posts-list" class="manager-list"></div>
+            <div class="manager-actions">
+              <button id="btn-add-post" class="btn btn-outline">+ Add Post</button>
+              <button id="btn-reset-posts" class="btn btn-outline">Clear All Posts</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="page-section" id="section-replies">
+          <div class="section">
+            <h2 class="section-title">Reply Types</h2>
+            <p class="hint section-hint">These appear in the AI Reply dialog. Defaults are the built-in 10 types until you save your own list. Untick to hide a type without deleting it. Changes save immediately to this browser only.</p>
+            <div id="replies-list" class="manager-list"></div>
+            <div class="manager-actions">
+              <button id="btn-add-reply" class="btn btn-outline">+ Add Reply Type</button>
+              <button id="btn-reset-replies" class="btn btn-outline">Reset to Defaults</button>
+            </div>
+          </div>
+        </section>
+      </main>
     </div>
   </div>
 

@@ -1,22 +1,156 @@
 (() => {
   'use strict';
 
+  if (window.__xaiContentLoaded) return;
+  window.__xaiContentLoaded = true;
+
   const SELECTORS = {
-    composeBox: '[data-testid="tweetTextarea_0"]',
     tweetArticle: 'article[data-testid="tweet"]',
     tweetText: '[data-testid="tweetText"]',
     replyButton: '[data-testid="reply"]',
-    timeline: '[data-testid="primaryColumn"]',
     userName: '[data-testid="User-Name"]',
-    composeButton: '[data-testid="tweetButtonInline"]',
-    quoteTweet: '[data-testid="quoteTweet"]',
-    tweetSubmitButton: '[data-testid="tweetButton"]',
-    tweetTextarea: '[data-testid="tweetTextarea_0"]',
-    homeButton: '[data-testid="AppTabBar_Home_Link"]'
+    engagementAction: '[data-engagement-action]',
+    postAvatar: '[data-post-avatar]'
   };
 
   let currentUrl = location.href;
   let observer = null;
+
+  let injectTimer = null;
+  let lastFocusedCompose = null;
+
+  document.addEventListener('focusin', (e) => {
+    const box = e.target.closest?.('[data-testid^="tweetTextarea_"], textarea, [contenteditable="true"], [role="textbox"]');
+    if (box && isComposeCandidate(box)) lastFocusedCompose = box;
+  }, true);
+
+  function isVisible(el) {
+    return !!el && el.getClientRects().length > 0;
+  }
+
+  function isComposeCandidate(el) {
+    if (!el || !isVisible(el) || !el.matches) return false;
+    if (el.matches('[data-testid^="tweetTextarea_"]')) return true;
+    if (!el.matches('textarea, [contenteditable="true"], [role="textbox"]')) return false;
+    const hint = `${el.getAttribute('aria-label') || ''} ${el.getAttribute('placeholder') || ''} ${el.getAttribute('aria-placeholder') || ''}`.toLowerCase();
+    return /reply|post|tweet|happening/.test(hint);
+  }
+
+  function findComposeBoxes() {
+    return Array.from(document.querySelectorAll('[data-testid^="tweetTextarea_"], textarea, [contenteditable="true"], [role="textbox"]'))
+      .filter(isComposeCandidate);
+  }
+
+  function getTweetArticles() {
+    const legacy = Array.from(document.querySelectorAll(SELECTORS.tweetArticle));
+    if (legacy.length) return legacy;
+    return Array.from(document.querySelectorAll('article'))
+      .filter((article) => article.querySelector(SELECTORS.postAvatar));
+  }
+
+  function getTweetTextEl(tweet) {
+    return tweet?.querySelector(SELECTORS.tweetText) || tweet?.querySelector('div[lang]');
+  }
+
+  function getReplyActionButton(tweet) {
+    const legacy = tweet?.querySelector(SELECTORS.replyButton);
+    if (legacy) return legacy;
+    return Array.from(tweet?.querySelectorAll('button[aria-label]') || [])
+      .find((btn) => (btn.getAttribute('aria-label') || '').trim().endsWith('Reply')) || null;
+  }
+
+  function findComposerRoot(box) {
+    const legacyToolbar = box.closest('[data-testid="toolBar"]');
+    if (legacyToolbar) return legacyToolbar;
+    let el = box.parentElement;
+    while (el && el !== document.body) {
+      if (el.querySelector('button[aria-label="Add media"]')) return el;
+      el = el.parentElement;
+    }
+    return box.parentElement;
+  }
+
+  function findPostButton() {
+    const legacy = document.querySelector('[data-testid="tweetButton"], [data-testid="tweetButtonInline"]');
+    if (legacy && isVisible(legacy)) return legacy;
+    const box = findComposeBox();
+    const root = box ? findComposerRoot(box) : null;
+    const scopes = [root, root?.parentElement, document].filter(Boolean);
+    for (const scope of scopes) {
+      const buttons = Array.from(scope.querySelectorAll('button'))
+        .filter((btn) => isVisible(btn) && !btn.disabled);
+      const found = buttons.find((btn) => (btn.innerText || '').trim() === 'Post')
+        || buttons.find((btn) => (btn.innerText || '').trim() === 'Reply');
+      if (found) return found;
+    }
+    return null;
+  }
+
+  function waitForComposeBox(timeout = 10000) {
+    return new Promise((resolve) => {
+      const existing = findComposeBox();
+      if (existing) return resolve(existing);
+      const timer = setTimeout(() => {
+        obs.disconnect();
+        resolve(null);
+      }, timeout);
+      const obs = new MutationObserver(() => {
+        const box = findComposeBox();
+        if (box) {
+          clearTimeout(timer);
+          obs.disconnect();
+          resolve(box);
+        }
+      });
+      obs.observe(document.body, { childList: true, subtree: true });
+    });
+  }
+
+  function findComposeBox(scope, preferLastFocused = false) {
+    const boxes = findComposeBoxes();
+    if (!boxes.length) return null;
+
+    if (preferLastFocused && lastFocusedCompose && lastFocusedCompose.isConnected && isVisible(lastFocusedCompose)) {
+      const scopeTop = scope && scope.getBoundingClientRect ? scope.getBoundingClientRect().top : null;
+      if (scopeTop === null || lastFocusedCompose.getBoundingClientRect().top >= scopeTop - 4) {
+        return lastFocusedCompose;
+      }
+    }
+
+    const active = document.activeElement;
+    const activeBox = boxes.find((box) => box === active || box.contains(active));
+    if (activeBox) return activeBox;
+
+    const visible = boxes.filter(isVisible);
+    const candidates = visible.length ? visible : boxes;
+
+    if (scope && scope.getBoundingClientRect) {
+      const scopeTop = scope.getBoundingClientRect().top;
+      const below = candidates.filter((box) => box.getBoundingClientRect().top >= scopeTop - 4);
+      if (below.length) return below[below.length - 1];
+    }
+
+    if (location.pathname.includes('/status/')) return candidates[candidates.length - 1];
+    return candidates[0];
+  }
+
+  function needsButtons() {
+    for (const article of getTweetArticles()) {
+      if (!article.querySelector('.x-ai-reply-btn')) return true;
+    }
+    const onStatusPage = location.pathname.includes('/status/');
+    if (!onStatusPage && findComposeBox() && !document.querySelector('.x-ai-generate-btn')) return true;
+    if (location.pathname.includes('/compose/post') && findComposeBox() && !document.querySelector('.x-ai-reply-types-bar')) return true;
+    return false;
+  }
+
+  function scheduleInject() {
+    if (injectTimer) return;
+    injectTimer = setTimeout(() => {
+      injectTimer = null;
+      if (needsButtons()) injectButtons();
+    }, 400);
+  }
 
   function observeNavigation() {
     observer = new MutationObserver(() => {
@@ -24,6 +158,7 @@
         currentUrl = location.href;
         setTimeout(onPageChange, 500);
       }
+      scheduleInject();
     });
     observer.observe(document.body, { childList: true, subtree: true });
   }
@@ -31,15 +166,6 @@
   function onPageChange() {
     injectButtons();
     injectStyles();
-  }
-
-  function reportStatus(step, detail, status) {
-    chrome.runtime.sendMessage({
-      type: 'AUTOMATION_STATUS',
-      step,
-      detail,
-      status
-    }).catch(() => {});
   }
 
   function sleep(ms) {
@@ -52,279 +178,303 @@
     style.id = 'x-ai-styles';
     style.textContent = `
       .x-ai-btn {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        color: white;
-        border: none;
-        border-radius: 20px;
-        padding: 6px 16px;
-        font-size: 13px;
-        cursor: pointer;
-        font-weight: 500;
-        transition: all 0.2s;
         display: inline-flex;
         align-items: center;
-        gap: 4px;
-        white-space: nowrap;
-      }
-      .x-ai-btn:hover { opacity: 0.9; transform: scale(1.02); }
-      .x-ai-btn:active { transform: scale(0.98); }
-      .x-ai-btn-secondary { background: #1d9bf0; }
-      .x-ai-btn-outline {
+        gap: 6px;
+        padding: 5px 12px;
+        border: 1px solid #2f3336;
+        border-radius: 999px;
         background: transparent;
-        border: 1px solid #536471;
         color: #e7e9ea;
-      }
-      .x-ai-btn-outline:hover {
-        border-color: #1d9bf0;
-        background: rgba(29,155,240,0.1);
-      }
-      .x-ai-btn-sm {
-        padding: 4px 10px;
+        font-family: inherit;
         font-size: 12px;
+        font-weight: 600;
+        line-height: 1;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: background-color .15s, border-color .15s, color .15s;
+      }
+      .x-ai-btn:hover { background: rgba(231,233,234,.08); }
+      .x-ai-btn:active { background: rgba(231,233,234,.14); }
+      .x-ai-generate-btn {
+        background: #eff3f4;
+        border-color: #eff3f4;
+        color: #0f1419;
+      }
+      .x-ai-generate-btn:hover { background: #d7dbdc; }
+      .x-ai-btn-secondary { background: #eff3f4; border-color: #eff3f4; color: #0f1419; }
+      .x-ai-btn-secondary:hover { background: #d7dbdc; }
+      .x-ai-btn-outline { border-color: #333639; color: #e7e9ea; }
+      .x-ai-btn-outline:hover { border-color: #536471; background: rgba(231,233,234,.06); }
+      .x-ai-btn-sm { padding: 4px 10px; font-size: 12px; }
+      .x-ai-label {
+        font-size: 12px;
+        font-weight: 600;
+        color: #71767b;
+        margin-bottom: 8px;
       }
       .x-ai-modal-overlay {
         position: fixed;
         inset: 0;
-        background: rgba(0,0,0,0.6);
+        background: rgba(0,0,0,.72);
         z-index: 99998;
         display: flex;
         align-items: center;
         justify-content: center;
-        animation: xaiFadeIn 0.2s ease;
+        color-scheme: dark;
+        animation: xaiFadeIn .15s ease;
       }
       .x-ai-modal {
-        background: #15202b;
-        border-radius: 16px;
-        padding: 24px;
-        max-width: 600px;
-        width: 90%;
-        max-height: 80vh;
+        background: #16181c;
+        border: 1px solid #2f3336;
+        border-radius: 20px;
+        padding: 20px;
+        width: min(560px, 92vw);
+        max-height: 82vh;
         overflow-y: auto;
         color: #e7e9ea;
-        box-shadow: 0 8px 32px rgba(0,0,0,0.5);
-        animation: xaiScaleIn 0.2s ease;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        font-size: 14px;
+        box-shadow: 0 12px 40px rgba(0,0,0,.55);
+        animation: xaiScaleIn .15s ease;
       }
+      .x-ai-modal h3 { letter-spacing: -0.01em; }
       .x-ai-toast {
         position: fixed;
-        bottom: 80px;
+        bottom: 24px;
         left: 50%;
         transform: translateX(-50%);
-        padding: 12px 24px;
-        border-radius: 12px;
-        font-size: 14px;
+        padding: 10px 16px;
+        border-radius: 10px;
+        background: #16181c;
+        font-size: 13px;
         font-weight: 500;
         z-index: 99999;
-        animation: xaiToastIn 0.3s ease;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+        animation: xaiToastIn .2s ease;
+        box-shadow: 0 8px 24px rgba(0,0,0,.5);
       }
       .x-ai-result-item {
-        padding: 12px;
+        padding: 12px 14px;
         margin: 8px 0;
-        background: #192734;
+        background: transparent;
+        border: 1px solid #2f3336;
         border-radius: 12px;
         cursor: pointer;
-        border: 1px solid transparent;
-        transition: all 0.2s;
+        transition: border-color .15s, background-color .15s;
         white-space: pre-wrap;
         font-size: 14px;
         line-height: 1.5;
       }
       .x-ai-result-item:hover {
-        border-color: #1d9bf0;
-        background: #1e3347;
-      }
-      .x-ai-toolbar {
-        display: flex;
-        gap: 6px;
-        padding: 8px 0;
-        flex-wrap: wrap;
-        align-items: center;
+        border-color: #536471;
+        background: rgba(231,233,234,.04);
       }
       .x-ai-input {
-        background: #192734;
-        border: 1px solid #38444d;
-        border-radius: 8px;
-        padding: 10px 14px;
+        background: #000;
+        border: 1px solid #333639;
+        border-radius: 12px;
+        padding: 10px 12px;
         color: #e7e9ea;
         font-size: 14px;
+        font-family: inherit;
         width: 100%;
         outline: none;
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        resize: vertical;
+        transition: border-color .15s;
       }
       .x-ai-input:focus { border-color: #1d9bf0; }
+      .x-ai-input::placeholder { color: #71767b; }
       .x-ai-spinner {
-        width: 24px;
-        height: 24px;
-        border: 3px solid #38444d;
+        width: 20px;
+        height: 20px;
+        border: 2px solid #2f3336;
         border-top-color: #1d9bf0;
         border-radius: 50%;
-        animation: xaiSpin 0.8s linear infinite;
-        margin: 16px auto;
+        animation: xaiSpin .7s linear infinite;
+        margin: 20px auto;
       }
       @keyframes xaiFadeIn { from { opacity: 0; } to { opacity: 1; } }
-      @keyframes xaiScaleIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
-      @keyframes xaiToastIn { from { opacity: 0; transform: translateX(-50%) translateY(20px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
+      @keyframes xaiScaleIn { from { opacity: 0; transform: scale(.98); } to { opacity: 1; transform: scale(1); } }
+      @keyframes xaiToastIn { from { opacity: 0; transform: translateX(-50%) translateY(8px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
       @keyframes xaiSpin { to { transform: rotate(360deg); } }
       .x-ai-label-grid {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 8px;
-        margin-bottom: 20px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 16px;
+        max-height: 140px;
+        overflow-y: auto;
       }
       .x-ai-label-badge {
-        background: #192734;
-        border: 2px solid #38444d;
-        border-radius: 12px;
-        padding: 12px 14px;
-        font-size: 13px;
-        color: #e7e9ea;
-        cursor: pointer;
-        transition: all 0.2s ease;
-        font-weight: 500;
-        user-select: none;
-        display: flex;
+        display: inline-flex;
         align-items: center;
-        gap: 8px;
+        gap: 6px;
+        padding: 5px 11px;
+        border: 1px solid #333639;
+        border-radius: 999px;
+        background: transparent;
+        color: #e7e9ea;
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 500;
+        line-height: 1.2;
+        cursor: pointer;
+        transition: background-color .15s, border-color .15s, color .15s;
       }
-      .x-ai-label-badge:hover {
-        border-color: #1d9bf0;
-        background: #1e3347;
-        transform: translateY(-1px);
-      }
+      .x-ai-label-badge:hover { background: rgba(231,233,234,.08); }
       .x-ai-label-badge.selected {
+        background: rgba(29,155,240,.12);
         border-color: #1d9bf0;
-        background: rgba(29,155,240,0.15);
         color: #1d9bf0;
-        box-shadow: 0 0 12px rgba(29,155,240,0.25);
-        transform: translateY(-1px);
       }
       .x-ai-label-badge .x-ai-label-icon {
-        width: 28px;
-        height: 28px;
-        border-radius: 8px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 14px;
-        flex-shrink: 0;
-      }
-      .x-ai-label-badge .x-ai-label-text {
-        display: flex;
-        flex-direction: column;
-      }
-      .x-ai-label-badge .x-ai-label-name {
         font-size: 13px;
-        font-weight: 600;
-        line-height: 1.2;
-      }
-      .x-ai-label-badge .x-ai-label-desc {
-        font-size: 11px;
-        color: #71767b;
-        line-height: 1.3;
-        margin-top: 2px;
-      }
-      .x-ai-label-badge.selected .x-ai-label-desc {
-        color: rgba(29,155,240,0.7);
+        line-height: 1;
+        opacity: .9;
       }
       .x-ai-post-context {
-        background: #192734;
+        border: 1px solid #2f3336;
         border-radius: 12px;
-        padding: 14px;
-        margin-bottom: 16px;
-        border-left: 3px solid #1d9bf0;
+        padding: 12px;
+        margin-bottom: 12px;
       }
       .x-ai-post-author {
-        color: #1d9bf0;
-        font-weight: 600;
-        margin-bottom: 6px;
-        font-size: 14px;
+        color: #71767b;
+        font-size: 13px;
+        font-weight: 500;
+        margin-bottom: 4px;
       }
       .x-ai-post-text {
         color: #e7e9ea;
         font-size: 14px;
-        line-height: 1.5;
+        line-height: 1.45;
       }
       .x-ai-reply-result {
-        background: #192734;
+        background: transparent;
+        border: 1px solid #2f3336;
         border-radius: 12px;
         padding: 14px;
         margin-top: 12px;
-        border: 1px solid #38444d;
         white-space: pre-wrap;
-        font-size: 14px;
+        font-size: 15px;
         line-height: 1.5;
         color: #e7e9ea;
-        animation: xaiFadeIn 0.3s ease;
+        animation: xaiFadeIn .2s ease;
       }
       .x-ai-btn-fetch {
-        background: linear-gradient(135deg, #00ba7c 0%, #00a86b 100%);
-        color: white;
-        border: none;
-        border-radius: 20px;
-        padding: 10px 24px;
-        font-size: 14px;
-        cursor: pointer;
-        font-weight: 600;
-        transition: all 0.2s;
         width: 100%;
+        padding: 10px 20px;
+        border: none;
+        border-radius: 999px;
+        background: #eff3f4;
+        color: #0f1419;
+        font-family: inherit;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: background-color .15s, opacity .15s;
       }
-      .x-ai-btn-fetch:hover { opacity: 0.9; transform: scale(1.01); }
-      .x-ai-btn-fetch:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+      .x-ai-btn-fetch:hover { background: #d7dbdc; }
+      .x-ai-btn-fetch:disabled { opacity: .5; cursor: not-allowed; }
     `;
     document.head.appendChild(style);
   }
 
   function injectButtons() {
+    if (location.pathname.includes('/status/')) removeComposeTools();
     addReplyButtons();
     addGenerateButton();
+    addReplyTypesBar();
+  }
+
+  function removeComposeTools() {
+    document.querySelectorAll('.x-ai-reply-types-bar').forEach((el) => el.remove());
+    document.querySelectorAll('.x-ai-generate-btn').forEach((el) => el.parentElement?.remove());
   }
 
   function addReplyButtons() {
-    document.querySelectorAll(SELECTORS.tweetArticle).forEach((tweet) => {
+    getTweetArticles().forEach((tweet) => {
       if (tweet.querySelector('.x-ai-reply-btn')) return;
-      const group = tweet.querySelector('[role="group"]');
-      if (!group) return;
       const btn = document.createElement('button');
       btn.className = 'x-ai-btn x-ai-reply-btn';
-      btn.innerHTML = '✨ AI Reply';
+      btn.innerHTML = 'AI Reply';
       btn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
         openReplyGenerator(tweet);
       });
-      const replyBtn = group.querySelector('[data-testid="reply"]');
-      if (replyBtn) {
-        replyBtn.parentNode.insertBefore(btn, replyBtn.nextSibling);
-      }
+      const replyBtn = getReplyActionButton(tweet);
+      const anchor = replyBtn
+        ? (replyBtn.closest(SELECTORS.engagementAction) || replyBtn)
+        : tweet.querySelector('[role="group"]');
+      if (!anchor) return;
+      anchor.parentNode.insertBefore(btn, anchor.nextSibling);
     });
   }
 
   function addGenerateButton() {
-    const toolbar = document.querySelector(SELECTORS.composeBox)
-      ?.closest('[data-testid="toolBar"]')
-      ?.querySelector('[role="group"]');
-    if (!toolbar) return;
-    const composeWrapper = toolbar.closest('[data-testid="toolBar"]')?.parentElement;
+    if (location.pathname.includes('/status/')) return;
+    const box = findComposeBox();
+    if (!box) return;
+    const root = findComposerRoot(box);
+    const composeWrapper = root?.parentElement;
     if (!composeWrapper || composeWrapper.querySelector('.x-ai-generate-btn')) return;
     const btnContainer = document.createElement('div');
-    btnContainer.style.cssText = 'display:flex;gap:6px;margin-top:8px;';
+    btnContainer.style.cssText = 'display:flex;gap:6px;margin:6px 0 8px;align-items:flex-start;align-self:flex-start;height:auto;width:fit-content;max-width:100%;flex:0 0 auto;';
     const genBtn = document.createElement('button');
     genBtn.className = 'x-ai-btn x-ai-generate-btn';
-    genBtn.innerHTML = '✨ Generate Tweet';
+    genBtn.style.cssText = 'flex:0 0 auto;height:auto;align-self:flex-start;';
+    genBtn.innerHTML = 'Generate Tweet';
     genBtn.addEventListener('click', () => openTweetGenerator());
-    const threadBtn = document.createElement('button');
-    threadBtn.className = 'x-ai-btn x-ai-btn-secondary x-ai-thread-btn';
-    threadBtn.innerHTML = '🧵 Thread';
-    threadBtn.addEventListener('click', () => openThreadGenerator());
     btnContainer.appendChild(genBtn);
-    btnContainer.appendChild(threadBtn);
-    toolbar.parentNode.insertBefore(btnContainer, toolbar.nextSibling);
+    composeWrapper.insertBefore(btnContainer, root.nextSibling);
+  }
+
+  function addReplyTypesBar() {
+    if (!location.pathname.includes('/compose/post')) return;
+    const box = findComposeBox();
+    if (!box || document.querySelector('.x-ai-reply-types-bar')) return;
+    const container = document.createElement('div');
+    container.className = 'x-ai-reply-types-bar';
+    container.style.cssText = 'display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center;align-self:flex-start;height:auto;max-width:100%;flex:0 0 auto;';
+    const label = document.createElement('span');
+    label.textContent = 'Reply with';
+    label.style.cssText = 'font-size:12px;color:#71767b;';
+    container.appendChild(label);
+    const root = findComposerRoot(box);
+    const parent = root?.parentElement;
+    if (parent && parent !== document.body && parent.contains(box)) {
+      parent.insertBefore(container, root.nextSibling);
+    } else {
+      box.insertAdjacentElement('afterend', container);
+    }
+    getEnabledReplyTypes().then((types) => {
+      if (!document.body.contains(container)) return;
+      types.forEach((type) => {
+        const chip = document.createElement('button');
+        chip.className = 'x-ai-btn x-ai-btn-outline x-ai-btn-sm x-ai-reply-type-chip';
+        chip.textContent = `${type.icon || '💬'} ${type.name}`;
+        chip.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const articles = getTweetArticles();
+          const boxTop = box.getBoundingClientRect().top;
+          const tweetEl = [...articles].reverse().find(a => a.getBoundingClientRect().top <= boxTop) || articles[0];
+          if (!tweetEl) {
+            showToast('No post found to reply to.', 'warning');
+            return;
+          }
+          openReplyGenerator(tweetEl, type.name);
+        });
+        container.appendChild(chip);
+      });
+    }).catch(() => {});
   }
 
   function extractTweetContext(tweet) {
-    const text = tweet.querySelector(SELECTORS.tweetText)?.textContent?.trim() || '';
+    const text = getTweetTextEl(tweet)?.textContent?.trim() || '';
     let author = '';
-    const authorEl = tweet.querySelector(SELECTORS.userName);
+    const authorEl = tweet?.querySelector(SELECTORS.userName);
     if (authorEl) {
       const links = authorEl.querySelectorAll('a');
       for (const link of links) {
@@ -335,13 +485,41 @@
         }
       }
     }
+    if (!author) {
+      const href = Array.from(tweet?.querySelectorAll('a[href]') || [])
+        .map((link) => link.getAttribute('href'))
+        .find((h) => /^\/[A-Za-z0-9_]+\/?$/.test(h));
+      if (href) author = href.replace(/\//g, '');
+    }
     return { text, author };
   }
 
-  function insertIntoCompose(text) {
-    const box = document.querySelector(SELECTORS.composeBox);
+  function readComposeText(box) {
+    if (!box) return '';
+    const text = typeof box.value === 'string' ? box.value : box.textContent;
+    return (text || '').trim();
+  }
+
+  function readDraft(tweet) {
+    const box = findComposeBox(tweet, true);
+    return { text: readComposeText(box).slice(0, 2000), box };
+  }
+
+  function insertIntoCompose(text, replace = false, target = null) {
+    const box = target && target.isConnected ? target : findComposeBox();
     if (!box) return false;
     box.focus();
+    if (replace) {
+      if (typeof box.value === 'string' && typeof box.select === 'function') {
+        box.select();
+      } else {
+        const selection = window.getSelection();
+        const range = document.createRange();
+        range.selectNodeContents(box);
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
+    }
     document.execCommand('insertText', false, text);
     box.dispatchEvent(new Event('input', { bubbles: true }));
     return true;
@@ -374,8 +552,9 @@
     const toast = document.createElement('div');
     toast.className = 'x-ai-toast';
     toast.textContent = message;
-    toast.style.background = colors[type] || colors.info;
-    toast.style.color = 'white';
+    toast.style.background = '#16181c';
+    toast.style.border = `1px solid ${colors[type] || colors.info}`;
+    toast.style.color = '#e7e9ea';
     document.body.appendChild(toast);
     setTimeout(() => {
       toast.style.opacity = '0';
@@ -405,66 +584,36 @@
     });
   }
 
-  function waitForElement(selector, timeout) {
-    return new Promise((resolve) => {
-      const el = document.querySelector(selector);
-      if (el) return resolve(el);
-
-      const timer = setTimeout(() => {
-        obs.disconnect();
-        resolve(null);
-      }, timeout || 10000);
-
-      const obs = new MutationObserver(() => {
-        const el = document.querySelector(selector);
-        if (el) {
-          clearTimeout(timer);
-          obs.disconnect();
-          resolve(el);
-        }
-      });
-
-      obs.observe(document.body, { childList: true, subtree: true });
-    });
-  }
-
   // ==================== AUTO-POST ====================
 
   async function autoPostFromSchedule() {
-    reportStatus('fetching', 'Getting today\'s post...', 'active');
 
     try {
       const scheduleData = await send_message({ type: 'GET_POST_SCHEDULE' });
       if (!scheduleData || !scheduleData.schedule) {
-        reportStatus('fetching', 'No schedule found', 'error');
         return { success: false, error: 'No schedule data' };
       }
 
       const today = new Date();
-      const dayOfMonth = today.getDate();
-      const dayEntry = scheduleData.schedule.find(d => d.day === dayOfMonth);
+      const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+      const dayEntry = scheduleData.schedule.find(d => d.date === todayStr) || scheduleData.schedule.find(d => !d.date && d.day === today.getDate());
 
       if (!dayEntry) {
-        reportStatus('fetching', 'No posts for day ' + dayOfMonth, 'error');
-        return { success: false, error: 'No posts for day ' + dayOfMonth };
+        return { success: false, error: 'No posts for today (' + todayStr + ')' };
       }
 
       const sentPosts = await send_message({ type: 'GET_SENT_POSTS' }) || [];
-      const unsentPost = dayEntry.posts ? dayEntry.posts.find(p => !sentPosts.find(s => s.postId === p.id)) : null;
-      const postText = unsentPost ? unsentPost.text : dayEntry.text;
+      const unsentPost = dayEntry.posts ? dayEntry.posts.find(p => p.enabled !== false && !sentPosts.find(s => s.postId === p.id)) : null;
+      const postText = dayEntry.posts ? (unsentPost ? unsentPost.text : null) : dayEntry.text;
 
       if (!postText) {
-        reportStatus('fetching', 'All posts sent today', 'success');
         return { success: true, message: 'All sent' };
       }
 
-      reportStatus('found', 'Post: ' + postText.substring(0, 40) + '...', 'active');
 
-      reportStatus('typing', 'Filling textarea...', 'active');
-      const textarea = await waitForElement(SELECTORS.composeBox, 8000);
+      const textarea = await waitForComposeBox(8000);
 
       if (!textarea) {
-        reportStatus('typing', 'Textarea not found', 'error');
         return { success: false, error: 'Textarea not found' };
       }
 
@@ -472,20 +621,16 @@
       await sleep(300);
       document.execCommand('insertText', false, postText);
       textarea.dispatchEvent(new Event('input', { bubbles: true }));
-      reportStatus('typing', 'Text added', 'done');
       await sleep(1000);
 
-      reportStatus('submit', 'Clicking Post...', 'active');
-      const postBtn = document.querySelector('[data-testid="tweetButton"]');
+      const postBtn = findPostButton();
 
       if (!postBtn) {
-        reportStatus('submit', 'Post button not found', 'error');
         return { success: false, error: 'Post button not found' };
       }
 
       await sleep(500);
       postBtn.click();
-      reportStatus('submit', 'Clicked', 'done');
       await sleep(3000);
 
       if (unsentPost) {
@@ -496,11 +641,9 @@
         });
       }
 
-      reportStatus('done', 'Post published!', 'success');
       return { success: true };
 
     } catch (error) {
-      reportStatus('error', 'Error: ' + error.message, 'error');
       return { success: false, error: error.message };
     }
   }
@@ -515,7 +658,7 @@
     }
 
     if (message.type === 'SHOW_REPLIES') {
-      const modal = createModal('✨ AI Replies', '<div id="xai-replies"></div>');
+      const modal = createModal('AI Replies', '<div id="xai-replies"></div>');
       const container = modal.modal.querySelector('#xai-replies');
       const replies = message.replies.split(/---/).map(r => r.trim()).filter(Boolean);
       replies.forEach((reply) => {
@@ -540,38 +683,8 @@
     }
 
     if (message.type === 'OPEN_REPLY') {
-      const tweets = document.querySelectorAll(SELECTORS.tweetArticle);
+      const tweets = getTweetArticles();
       if (tweets.length > 0) openReplyGenerator(tweets[0]);
-      sendResponse({ ok: true });
-      return false;
-    }
-
-    if (message.type === 'OPEN_THREAD') {
-      openThreadGenerator();
-      sendResponse({ ok: true });
-      return false;
-    }
-
-    if (message.type === 'OPEN_AUTO_REPLY') {
-      let tweetText = message.tweetText || '';
-      let author = message.author || '';
-
-      if (!tweetText) {
-        const tweets = document.querySelectorAll(SELECTORS.tweetArticle);
-        if (tweets.length > 0) {
-          const ctx = extractTweetContext(tweets[0]);
-          tweetText = ctx.text;
-          author = ctx.author;
-        }
-      }
-
-      if (!tweetText) {
-        showToast('No tweet found on page. Navigate to a tweet first.', 'warning');
-        sendResponse({ ok: false, error: 'No tweet found' });
-        return false;
-      }
-
-      openAutoReplyModal(tweetText, author);
       sendResponse({ ok: true });
       return false;
     }
@@ -582,20 +695,13 @@
     }
 
     if (message.type === 'FILL_TEXTAREA') {
-      const textarea = document.querySelector(SELECTORS.composeBox);
-      if (textarea) {
-        textarea.focus();
-        document.execCommand('insertText', false, message.text);
-        textarea.dispatchEvent(new Event('input', { bubbles: true }));
-        sendResponse({ ok: true, found: true });
-      } else {
-        sendResponse({ ok: true, found: false });
-      }
+      const inserted = insertIntoCompose(message.text);
+      sendResponse({ ok: true, found: inserted });
       return false;
     }
 
     if (message.type === 'CLICK_POST') {
-      const btn = document.querySelector('[data-testid="tweetButton"]');
+      const btn = findPostButton();
       if (btn) {
         btn.click();
         sendResponse({ ok: true, clicked: true });
@@ -605,30 +711,89 @@
       return false;
     }
 
-    if (message.type === 'EXTRACT_TWEETS') {
-      const tweets = [];
-      document.querySelectorAll(SELECTORS.tweetArticle).forEach((tweet) => {
-        const ctx = extractTweetContext(tweet);
-        if (ctx.text) tweets.push(ctx);
-      });
-      sendResponse(tweets);
-      return false;
-    }
-
     sendResponse({ ok: true });
     return false;
   });
 
+  const DEFAULT_REPLY_TYPES = [
+    { id: 'Ask Question', icon: '❓', desc: 'Curious follow-up' },
+    { id: 'Give Suggestion', icon: '💡', desc: 'Helpful tip or idea' },
+    { id: 'Agree & Support', icon: '🤝', desc: 'Show agreement' },
+    { id: 'Add Insight', icon: '🧠', desc: 'Share knowledge' },
+    { id: 'Humorous', icon: '😄', desc: 'Witty & fun' },
+    { id: 'Professional', icon: '💼', desc: 'Expert tone' },
+    { id: 'Share Experience', icon: '📖', desc: 'Personal story' },
+    { id: 'Counter Point', icon: '⚖️', desc: 'Respectful debate' },
+    { id: 'Thank & Appreciate', icon: '🙏', desc: 'Show gratitude' },
+    { id: 'Custom', icon: '✍️', desc: 'Free-form reply' }
+  ];
+
+  async function getEnabledReplyTypes() {
+    try {
+      const settings = await send_message({ type: 'GET_SETTINGS' });
+      if (settings && Array.isArray(settings.replyTypes)) {
+        const enabled = settings.replyTypes
+          .filter(r => r.enabled !== false)
+          .map(r => ({ ...r, name: r.name || r.id }))
+          .filter(r => r.name);
+        if (enabled.length) return enabled;
+      }
+    } catch {}
+    return DEFAULT_REPLY_TYPES;
+  }
+
+  function populateReplyLabels(modal, onSelect, preselectedLabel = '') {
+    const grid = modal.modal.querySelector('#xai-labels');
+    if (!grid) return;
+    getEnabledReplyTypes().then((labels) => {
+      if (!document.body.contains(grid)) return;
+      if (!labels.length) {
+        grid.innerHTML = '<p style="color:#71767b;font-size:13px;">No reply types enabled. Enable some in Settings → Reply Types.</p>';
+        return;
+      }
+      labels.forEach((l) => {
+        const name = l.name || l.id;
+        const badge = document.createElement('button');
+        badge.type = 'button';
+        badge.className = 'x-ai-label-badge';
+        badge.dataset.label = name;
+        badge.innerHTML = '<span class="x-ai-label-icon"></span><span class="x-ai-label-name"></span>';
+        badge.querySelector('.x-ai-label-icon').textContent = l.icon || '💬';
+        badge.querySelector('.x-ai-label-name').textContent = name;
+        if (l.desc) badge.title = l.desc;
+        badge.addEventListener('click', () => {
+          grid.querySelectorAll('.x-ai-label-badge').forEach(b => b.classList.remove('selected'));
+          badge.classList.add('selected');
+          onSelect(name);
+        });
+        grid.appendChild(badge);
+        if (name === preselectedLabel) badge.click();
+      });
+    }).catch(() => {});
+  }
+
   function openTweetGenerator() {
     const existing = document.querySelector('.x-ai-modal-overlay');
     if (existing) existing.remove();
-    const modal = createModal('✨ Generate Tweet', `
+    const tones = ['Professional', 'Casual', 'Humorous', 'Inspirational', 'Educational', 'Controversial', 'Storytelling', 'Custom'];
+    const toneOptions = tones.map(t => `<option value="${t}">${t}</option>`).join('');
+    const modal = createModal('Generate Tweet', `
       <div style="display:flex;flex-direction:column;gap:16px;">
-        <input type="text" class="x-ai-input" id="xai-topic" placeholder="Topic or idea..." />
-        <div style="display:flex;gap:8px;">
-          <button class="x-ai-btn x-ai-btn-outline x-ai-btn-sm" data-tpl="Build in public">Build in public</button>
-          <button class="x-ai-btn x-ai-btn-outline x-ai-btn-sm" data-tpl="SaaS">SaaS</button>
-          <button class="x-ai-btn x-ai-btn-outline x-ai-btn-sm" data-tpl="AI">AI</button>
+        <textarea class="x-ai-input" id="xai-topic" rows="3" placeholder="Topic or idea... (optional — leave empty for a general topic)"></textarea>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;" id="xai-topics"></div>
+        <div style="display:flex;gap:12px;align-items:center;">
+          <div style="flex:1;">
+            <label style="display:block;font-size:12px;color:#71767b;margin-bottom:4px;">Tone</label>
+            <select class="x-ai-input" id="xai-tone" style="padding:8px 10px;">${toneOptions}</select>
+          </div>
+          <div style="width:100px;">
+            <label style="display:block;font-size:12px;color:#71767b;margin-bottom:4px;">Max Length</label>
+            <input type="number" class="x-ai-input" id="xai-maxLength" value="280" min="1" max="280" style="padding:8px 10px;" />
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;padding-top:16px;">
+            <input type="checkbox" id="xai-hashtags" />
+            <label for="xai-hashtags" style="font-size:12px;color:#71767b;cursor:pointer;">Hashtags</label>
+          </div>
         </div>
         <div style="display:flex;gap:8px;justify-content:flex-end;">
           <button class="x-ai-btn x-ai-btn-outline" id="xai-cancel">Cancel</button>
@@ -638,88 +803,102 @@
       </div>
     `);
     modal.modal.querySelector('#xai-cancel').addEventListener('click', modal.close);
-    modal.modal.querySelectorAll('[data-tpl]').forEach(btn => {
-      btn.addEventListener('click', () => { modal.modal.querySelector('#xai-topic').value = btn.dataset.tpl; });
-    });
+    (async () => {
+      let topics = null;
+      try {
+        const settings = await send_message({ type: 'GET_SETTINGS' });
+        if (settings && Array.isArray(settings.topics)) {
+          topics = settings.topics.filter(t => t.enabled !== false && (t.name || t.prompt));
+        }
+      } catch {}
+      if (topics === null) {
+        topics = [
+          { name: 'Everyday Life', prompt: 'A small everyday moment or observation from daily life' },
+          { name: 'Motivation', prompt: 'An encouraging thought about consistency and small progress' },
+          { name: 'Personal Story', prompt: 'A short personal story or lesson learned' },
+          { name: 'Question to Audience', prompt: 'An interesting question that invites people to share their opinions' },
+          { name: 'Useful Tip', prompt: 'A practical tip that helps people in daily life' }
+        ];
+      }
+      const wrap = modal.modal.querySelector('#xai-topics');
+      if (!wrap || !document.body.contains(wrap)) return;
+      topics.forEach((t) => {
+        const btn = document.createElement('button');
+        btn.className = 'x-ai-btn x-ai-btn-outline x-ai-btn-sm';
+        btn.textContent = t.name || t.prompt;
+        btn.addEventListener('click', () => {
+          modal.modal.querySelector('#xai-topic').value = t.prompt || t.name || '';
+        });
+        wrap.appendChild(btn);
+      });
+    })();
     modal.modal.querySelector('#xai-generate').addEventListener('click', async () => {
-      const topic = modal.modal.querySelector('#xai-topic').value.trim();
-      if (!topic) return;
+      const topic = modal.modal.querySelector('#xai-topic').value.trim() || 'a general, engaging topic suitable for a broad audience';
+      const tone = modal.modal.querySelector('#xai-tone').value;
+      const maxLength = parseInt(modal.modal.querySelector('#xai-maxLength').value) || 280;
+      const includeHashtags = modal.modal.querySelector('#xai-hashtags').checked;
       const resultsDiv = modal.modal.querySelector('#xai-results');
       resultsDiv.innerHTML = '<div class="x-ai-spinner"></div>';
       try {
-        const result = await send_message({ type: 'GENERATE', action: 'tweet_variations', topic });
-        const variations = result.split(/---/).map(v => v.replace(/^\d+[\.\)]\s*/, '').trim()).filter(Boolean);
-        resultsDiv.innerHTML = '';
-        variations.forEach((text) => {
-          const item = document.createElement('div');
-          item.className = 'x-ai-result-item';
-          item.textContent = text;
-          item.addEventListener('click', () => { insertIntoCompose(text); modal.close(); showToast('Inserted!', 'success'); });
-          resultsDiv.appendChild(item);
-        });
+        const extra = `Tone: ${tone}. Maximum ${maxLength} characters per tweet. ${includeHashtags ? 'Hashtags allowed if natural.' : 'No hashtags.'}`;
+        const text = await send_message({ type: 'GENERATE', action: 'tweet_variations', topic, extra });
+        const variations = String(text || '').split(/---/).map(v => v.replace(/^\d+[\.\)]\s*/, '').trim()).filter(Boolean).slice(0, 2);
+        if (variations.length) {
+          resultsDiv.innerHTML = '';
+          variations.forEach((t) => {
+            const item = document.createElement('div');
+            item.className = 'x-ai-result-item';
+            item.textContent = t;
+            item.addEventListener('click', () => { insertIntoCompose(t); modal.close(); showToast('Inserted!', 'success'); });
+            resultsDiv.appendChild(item);
+          });
+        } else {
+          resultsDiv.innerHTML = '<p style="color:#f4212e;">No tweet generated: the AI returned an empty response. Check Settings (run Test API Connection), and if you use a reasoning/thinking model increase Max Tokens there.</p>';
+        }
       } catch (err) {
-        resultsDiv.innerHTML = '<p style="color:#f4212e;">Error: ' + err.message + '</p>';
+        resultsDiv.innerHTML = '<p style="color:#f4212e;">Error: ' + escapeHtml(err.message) + '</p>';
       }
     });
     modal.modal.querySelector('#xai-topic').focus();
   }
 
-  function openReplyGenerator(tweet) {
+  function openReplyGenerator(tweet, preselectedLabel = '') {
     const existing = document.querySelector('.x-ai-modal-overlay');
     if (existing) existing.remove();
     const ctx = extractTweetContext(tweet);
+    const composeDraft = readDraft(tweet);
 
-    const labels = [
-      { id: 'Ask Question', icon: '❓', desc: 'Curious follow-up' },
-      { id: 'Give Suggestion', icon: '💡', desc: 'Helpful tip or idea' },
-      { id: 'Agree & Support', icon: '🤝', desc: 'Show agreement' },
-      { id: 'Add Insight', icon: '🧠', desc: 'Share knowledge' },
-      { id: 'Humorous', icon: '😄', desc: 'Witty & fun' },
-      { id: 'Professional', icon: '💼', desc: 'Expert tone' },
-      { id: 'Share Experience', icon: '📖', desc: 'Personal story' },
-      { id: 'Counter Point', icon: '⚖️', desc: 'Respectful debate' },
-      { id: 'Thank & Appreciate', icon: '🙏', desc: 'Show gratitude' },
-      { id: 'Custom', icon: '✍️', desc: 'Free-form reply' }
-    ];
+    let selectedLabel = preselectedLabel;
 
-    let selectedLabel = '';
-
-    const labelsHtml = labels.map(l =>
-      `<div class="x-ai-label-badge" data-label="${l.id}">
-        <div class="x-ai-label-icon">${l.icon}</div>
-        <div class="x-ai-label-text">
-          <div class="x-ai-label-name">${l.id}</div>
-          <div class="x-ai-label-desc">${l.desc}</div>
-        </div>
-      </div>`
-    ).join('');
-
-    const modal = createModal('✨ AI Reply', `
+    const modal = createModal('AI Reply', `
       <div class="x-ai-post-context">
         <div class="x-ai-post-author">@${escapeHtml(ctx.author)}:</div>
         <div class="x-ai-post-text">"${escapeHtml(ctx.text)}"</div>
       </div>
-      <div style="margin-bottom:8px;font-size:13px;color:#71767b;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;">Select reply type</div>
-      <div class="x-ai-label-grid" id="xai-labels">${labelsHtml}</div>
+      <div style="margin-bottom:16px;">
+        <div class="x-ai-label">Your input (optional)</div>
+        <textarea class="x-ai-input" id="xai-human-input" rows="3" placeholder="Type your own reply or extra input to guide the AI..."></textarea>
+      </div>
+      <div class="x-ai-label">Reply style</div>
+      <div class="x-ai-label-grid" id="xai-labels"></div>
       <button class="x-ai-btn-fetch" id="xai-fetch-reply" disabled>Generate Reply</button>
       <div id="xai-reply-output"></div>
     `);
 
-    const labelBadges = modal.modal.querySelectorAll('.x-ai-label-badge');
     const fetchBtn = modal.modal.querySelector('#xai-fetch-reply');
     const outputDiv = modal.modal.querySelector('#xai-reply-output');
+    const humanInput = modal.modal.querySelector('#xai-human-input');
+    humanInput.value = composeDraft.text;
 
-    labelBadges.forEach(badge => {
-      badge.addEventListener('click', () => {
-        labelBadges.forEach(b => b.classList.remove('selected'));
-        badge.classList.add('selected');
-        selectedLabel = badge.dataset.label;
-        fetchBtn.disabled = false;
-      });
-    });
+    populateReplyLabels(modal, (name) => {
+      selectedLabel = name;
+      fetchBtn.disabled = false;
+    }, preselectedLabel);
 
     fetchBtn.addEventListener('click', async () => {
       if (!selectedLabel) return;
+
+      const humanText = humanInput.value.trim().slice(0, 2000);
 
       fetchBtn.disabled = true;
       fetchBtn.textContent = 'Generating...';
@@ -727,18 +906,21 @@
 
       try {
         const result = await send_message({
-          type: 'FETCH_AUTO_REPLY',
+          type: 'GENERATE',
+          action: 'ai_reply',
           tweetText: ctx.text,
           author: ctx.author,
-          label: selectedLabel
+          label: selectedLabel,
+          draft: humanText
         });
+        const replyText = String(typeof result === 'string' ? result : result?.reply || '').trim().replace(/^["']|["']$/g, '');
 
         outputDiv.innerHTML = '';
 
-        if (result && result.reply) {
+        if (replyText) {
           const replyItem = document.createElement('div');
           replyItem.className = 'x-ai-reply-result';
-          replyItem.textContent = result.reply;
+          replyItem.textContent = replyText;
           outputDiv.appendChild(replyItem);
 
           const insertBtn = document.createElement('button');
@@ -746,7 +928,7 @@
           insertBtn.style.cssText = 'margin-top:12px;width:100%;';
           insertBtn.textContent = 'Insert Reply';
           insertBtn.addEventListener('click', () => {
-            insertIntoCompose(result.reply);
+            insertIntoCompose(replyText, Boolean(readComposeText(composeDraft.box)), composeDraft.box);
             modal.close();
             showToast('Reply inserted!', 'success');
           });
@@ -760,140 +942,6 @@
 
       fetchBtn.disabled = false;
       fetchBtn.textContent = 'Generate Reply';
-    });
-  }
-
-  function openThreadGenerator() {
-    const existing = document.querySelector('.x-ai-modal-overlay');
-    if (existing) existing.remove();
-    const modal = createModal('🧵 Thread', `
-      <div style="display:flex;flex-direction:column;gap:16px;">
-        <textarea class="x-ai-input" id="xai-topic" rows="3" placeholder="Thread topic..."></textarea>
-        <div style="display:flex;gap:8px;justify-content:flex-end;">
-          <button class="x-ai-btn x-ai-btn-outline" id="xai-cancel">Cancel</button>
-          <button class="x-ai-btn" id="xai-gen">Generate</button>
-        </div>
-        <div id="xai-results"></div>
-      </div>
-    `);
-    modal.modal.querySelector('#xai-cancel').addEventListener('click', modal.close);
-    modal.modal.querySelector('#xai-gen').addEventListener('click', async () => {
-      const topic = modal.modal.querySelector('#xai-topic').value.trim();
-      if (!topic) return;
-      const div = modal.modal.querySelector('#xai-results');
-      div.innerHTML = '<div class="x-ai-spinner"></div>';
-      try {
-        const result = await send_message({ type: 'GENERATE', action: 'thread', topic, tweetCount: 10 });
-        const tweets = result.split(/---/).map(t => t.trim()).filter(Boolean);
-        div.innerHTML = '';
-        tweets.forEach((text, i) => {
-          const item = document.createElement('div');
-          item.className = 'x-ai-result-item';
-          item.innerHTML = '<span style="color:#1d9bf0;">' + (i+1) + '/' + tweets.length + '</span> ' + escapeHtml(text);
-          item.addEventListener('click', () => { insertIntoCompose(text); showToast('Inserted!', 'success'); });
-          div.appendChild(item);
-        });
-      } catch (err) {
-        div.innerHTML = '<p style="color:#f4212e;">Error: ' + err.message + '</p>';
-      }
-    });
-  }
-
-  function openAutoReplyModal(tweetText, author) {
-    const existing = document.querySelector('.x-ai-modal-overlay');
-    if (existing) existing.remove();
-
-    const labels = [
-      { id: 'Ask Question', icon: '❓', desc: 'Curious follow-up' },
-      { id: 'Give Suggestion', icon: '💡', desc: 'Helpful tip or idea' },
-      { id: 'Agree & Support', icon: '🤝', desc: 'Show agreement' },
-      { id: 'Add Insight', icon: '🧠', desc: 'Share knowledge' },
-      { id: 'Humorous', icon: '😄', desc: 'Witty & fun' },
-      { id: 'Professional', icon: '💼', desc: 'Expert tone' },
-      { id: 'Share Experience', icon: '📖', desc: 'Personal story' },
-      { id: 'Counter Point', icon: '⚖️', desc: 'Respectful debate' },
-      { id: 'Thank & Appreciate', icon: '🙏', desc: 'Show gratitude' },
-      { id: 'Custom', icon: '✍️', desc: 'Free-form reply' }
-    ];
-
-    let selectedLabel = '';
-
-    const labelsHtml = labels.map(l =>
-      `<div class="x-ai-label-badge" data-label="${l.id}">
-        <div class="x-ai-label-icon">${l.icon}</div>
-        <div class="x-ai-label-text">
-          <div class="x-ai-label-name">${l.id}</div>
-          <div class="x-ai-label-desc">${l.desc}</div>
-        </div>
-      </div>`
-    ).join('');
-
-    const modal = createModal('Auto Reply', `
-      <div class="x-ai-post-context">
-        <div class="x-ai-post-author">@${escapeHtml(author)}:</div>
-        <div class="x-ai-post-text">"${escapeHtml(tweetText)}"</div>
-      </div>
-      <div style="margin-bottom:8px;font-size:13px;color:#71767b;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;">Select reply type</div>
-      <div class="x-ai-label-grid" id="xai-labels">${labelsHtml}</div>
-      <button class="x-ai-btn-fetch" id="xai-fetch-reply" disabled>Fetch Reply</button>
-      <div id="xai-reply-output"></div>
-    `);
-
-    const labelBadges = modal.modal.querySelectorAll('.x-ai-label-badge');
-    const fetchBtn = modal.modal.querySelector('#xai-fetch-reply');
-    const outputDiv = modal.modal.querySelector('#xai-reply-output');
-
-    labelBadges.forEach(badge => {
-      badge.addEventListener('click', () => {
-        labelBadges.forEach(b => b.classList.remove('selected'));
-        badge.classList.add('selected');
-        selectedLabel = badge.dataset.label;
-        fetchBtn.disabled = false;
-      });
-    });
-
-    fetchBtn.addEventListener('click', async () => {
-      if (!selectedLabel) return;
-
-      fetchBtn.disabled = true;
-      fetchBtn.textContent = 'Generating...';
-      outputDiv.innerHTML = '<div class="x-ai-spinner"></div>';
-
-      try {
-        const result = await send_message({
-          type: 'FETCH_AUTO_REPLY',
-          tweetText,
-          author,
-          label: selectedLabel
-        });
-
-        outputDiv.innerHTML = '';
-
-        if (result && result.reply) {
-          const replyItem = document.createElement('div');
-          replyItem.className = 'x-ai-reply-result';
-          replyItem.textContent = result.reply;
-          outputDiv.appendChild(replyItem);
-
-          const insertBtn = document.createElement('button');
-          insertBtn.className = 'x-ai-btn x-ai-btn-secondary';
-          insertBtn.style.cssText = 'margin-top:12px;width:100%;';
-          insertBtn.textContent = 'Insert Reply';
-          insertBtn.addEventListener('click', () => {
-            insertIntoCompose(result.reply);
-            modal.close();
-            showToast('Reply inserted!', 'success');
-          });
-          outputDiv.appendChild(insertBtn);
-        } else {
-          outputDiv.innerHTML = '<p style="color:#f4212e;margin-top:12px;">No reply generated.</p>';
-        }
-      } catch (err) {
-        outputDiv.innerHTML = '<p style="color:#f4212e;margin-top:12px;">Error: ' + escapeHtml(err.message) + '</p>';
-      }
-
-      fetchBtn.disabled = false;
-      fetchBtn.textContent = 'Fetch Reply';
     });
   }
 

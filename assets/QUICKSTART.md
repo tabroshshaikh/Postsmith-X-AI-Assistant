@@ -22,34 +22,15 @@
 Navigate to [x.com](https://x.com) and you'll see AI buttons appear:
 
 ### Generate Tweet
-- Click "✨ Generate Tweet" in the compose area
-- Enter a topic or select a template
+- Click "Generate Tweet" in the compose area
+- Enter a topic or pick a quick topic
 - Click a result to insert it
 
-### Reply to Tweet
-- Hover over any tweet
-- Click "✨ AI Reply"
-- Select a tone (Professional, Funny, Technical, etc.)
-- Click a reply to insert it
-
-### Rewrite
-- Start typing in the compose box
-- The rewrite bar appears automatically
-- Click any option (Shorter, Viral, Technical, etc.)
-
-### Thread
-- Click "🧵 Thread" in the compose area
-- Enter your topic
-- Select number of tweets
-- Click Generate Thread
-
-### Analyze Timeline
-- Scroll your timeline to load tweets
-- Press `Ctrl+Shift+A` or click "📊 Analyze TL" in the popup
-
-### Learn Style
-- View your profile or scroll your timeline
-- Click "🎨 Learn Style" in the popup
+### Reply to Post
+- Click "AI Reply" under any post
+- Pick a reply style (Ask Question, Humorous, Professional, etc.)
+- Optionally edit your draft in "Your input"
+- Click Generate Reply, then Insert Reply
 
 ## 4. Keyboard Shortcuts
 
@@ -57,9 +38,6 @@ Navigate to [x.com](https://x.com) and you'll see AI buttons appear:
 |----------|--------|
 | `Ctrl+Shift+G` | Generate tweet |
 | `Ctrl+Shift+R` | Generate reply |
-| `Ctrl+Shift+T` | Generate thread |
-| `Ctrl+Shift+A` | Analyze timeline |
-| `Escape` | Close any modal |
 
 ## 5. Sample Data
 
@@ -67,9 +45,7 @@ The `assets/` folder contains sample data for reference:
 
 - `sample-settings.json` - Example settings configuration
 - `sample-style-profile.json` - Example learned writing style
-- `sample-timeline.json` - Example timeline data for analysis
 - `sample-templates.json` - All prompt templates
-- `sample-queue.json` - Example reply queue items
 
 ## Troubleshooting
 
@@ -77,9 +53,6 @@ The `assets/` folder contains sample data for reference:
 |-------|----------|
 | API key not working | Re-enter key in Settings and test connection |
 | Buttons not appearing | Refresh the X.com page |
-| Rewrite bar not showing | Type at least 10 characters in compose box |
-| Timeline analysis fails | Scroll to load more tweets first |
-| Style learning fails | View your profile page first |
 
 ## Privacy
 

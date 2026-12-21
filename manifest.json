@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "X AI Assistant",
+  "name": "Postsmith - X AI Assistant",
   "version": "1.1.0",
-  "description": "Personal AI assistant for X (Twitter) - Auto-post, auto-reply, generate tweets, replies, threads, and analyze timelines.",
+  "description": "Personal AI assistant for X (Twitter) - Auto-post, auto-reply, generate tweets and replies.",
   "permissions": [
     "storage",
     "activeTab",
@@ -17,11 +17,17 @@
     "https://api.anthropic.com/*",
     "https://generativelanguage.googleapis.com/*",
     "https://openrouter.ai/*",
+    "https://*/*",
     "http://localhost:11434/*",
-    "http://localhost/*"
+    "http://localhost/*",
+    "http://127.0.0.1/*"
   ],
   "background": {
     "service_worker": "background.js"
+  },
+  "options_ui": {
+    "page": "options/options.html",
+    "open_in_tab": true
   },
   "content_scripts": [
     {
@@ -58,26 +64,6 @@
         "mac": "Command+Shift+R"
       },
       "description": "Generate reply"
-    },
-    "generate-thread": {
-      "suggested_key": {
-        "default": "Ctrl+Shift+T",
-        "mac": "Command+Shift+T"
-      },
-      "description": "Generate thread"
-    },
-    "analyze-timeline": {
-      "suggested_key": {
-        "default": "Ctrl+Shift+A",
-        "mac": "Command+Shift+A"
-      },
-      "description": "Analyze timeline"
     }
-  },
-  "web_accessible_resources": [
-    {
-      "resources": ["inject.js", "assets/*"],
-      "matches": ["https://x.com/*", "https://twitter.com/*"]
-    }
-  ]
+  }
 }

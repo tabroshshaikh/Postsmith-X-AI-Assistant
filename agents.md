@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-**X AI Assistant** — A Chrome Extension (Manifest V3) that serves as an AI-powered assistant for X (Twitter). Generates tweets, replies, threads, and analyzes timelines using multiple AI providers.
+**Postsmith** — A Chrome Extension (Manifest V3) that serves as an AI-powered assistant for X (Twitter). Generates tweets and replies using multiple AI providers.
 
 - **Version**: 1.1.0
 - **Language**: Vanilla JavaScript (ES2020+)
@@ -16,12 +16,10 @@ twitter-ai-extension/
 ├── manifest.json              # Chrome Extension Manifest V3 config
 ├── background.js              # Service worker: AI calls, alarms, message routing
 ├── content.js                 # Content script: injects UI into x.com DOM
-├── inject.js                  # Keyboard shortcut handler (injected into page context)
 ├── lib/
 │   ├── ai.js                  # AI provider abstraction (5 providers)
 │   ├── dom.js                 # DOM utilities: selectors, modals, toasts
 │   ├── prompt.js              # Prompt templates for all generation actions
-│   ├── queue.js               # Reply queue manager (CRUD + stats)
 │   ├── storage.js             # Chrome storage wrapper (settings, API key, style)
 │   └── utils.js               # General utilities (debounce, throttle, ID gen)
 ├── popup/
@@ -59,9 +57,6 @@ To add a new provider: extend `AIProvider`, implement `generate()`, add case to 
 ### Chrome Storage (`lib/storage.js`)
 All persistent data stored via `chrome.storage.local`. Use `Storage.get*()` methods, never access `chrome.storage` directly.
 
-### DOM Injection (`lib/dom.js`)
-Content script injects UI elements into X.com. Uses CSS selectors defined in `dom.js` for tweet elements. Uses `waitForElement()` with MutationObserver for dynamic content.
-
 ## Coding Conventions
 
 1. **No comments** — Code must be self-documenting. Do not add comments.
@@ -78,14 +73,10 @@ Content script injects UI elements into X.com. Uses CSS selectors defined in `do
 |------|-------|---------|
 | `background.js` | ~347 | Message router, AI API calls, alarms, context menu, settings |
 | `content.js` | ~838 | DOM injection, button handlers, modals, auto-post automation |
-| `inject.js` | ~50 | Keyboard shortcut listener (Ctrl+Shift+G/R/T/A) |
-| `lib/ai.js` | ~200 | Provider abstraction, 5 AI provider implementations |
-| `lib/dom.js` | ~300 | X.com selectors, element creation, modal/toast system |
-| `lib/prompt.js` | ~200 | 9 prompt builder functions, default system prompt |
+| `lib/ai.js` | ~200 | Provider abstraction, 6 AI provider implementations |
+| `lib/prompt.js` | ~200 | Prompt builder functions, default system prompt |
 | `lib/storage.js` | ~100 | Chrome storage wrapper with typed getters |
-| `lib/queue.js` | ~100 | Reply queue CRUD, status tracking, stats |
-| `lib/utils.js` | ~80 | ID generation, debounce, throttle, HTML escape |
-| `popup/popup.js` | ~353 | Quick actions, schedule display, queue stats |
+| `popup/popup.js` | ~353 | Quick actions, schedule display |
 | `options/options.js` | ~300 | Settings management, import/export, templates |
 
 ## Development Workflow
@@ -104,9 +95,9 @@ Content script injects UI elements into X.com. Uses CSS selectors defined in `do
 
 ### Key Integration Points
 - **AI calls**: All go through `background.js` → `AI.generate(config, systemPrompt, userPrompt)`
-- **DOM elements**: Use selectors from `lib/dom.js` — do not hardcode X.com selectors
+- **DOM elements**: X.com selectors live in `content.js` (legacy `data-testid` plus the current DOM) — update them there when X changes its UI
 - **Storage**: Use `Storage` class from `lib/storage.js` — never access `chrome.storage` directly
-- **Prompts**: Use builders from `lib/prompt.js` — each returns `{system, user}` object
+- **Prompts**: Use builders from `lib/prompt.js`
 
 ## Common Tasks
 
@@ -126,7 +117,7 @@ Content script injects UI elements into X.com. Uses CSS selectors defined in `do
 ### Modify UI styling
 - Popup: `popup/popup.css`
 - Options: `options/options.css`
-- Content script modals: `lib/dom.js` (inline styles) and `content.js`
+- Content script modals: `content.js`
 
 ### Change AI system prompt
 Edit the default system prompt in `lib/prompt.js`. User can also override via Options page.
@@ -141,13 +132,13 @@ To add tests:
 3. Test lib modules via `module.exports` exports
 4. Mock `chrome.storage`, `chrome.runtime` for integration tests
 
-## Auto-Reply Backend
+## Client-Side Only (No Backend)
 
-The `fetchAutoReply()` function in `background.js` calls `http://localhost/auto_reply.php` — an external local PHP service not included in this codebase. This is the only external dependency.
+All generation is client-side: `background.js` calls the configured AI provider directly (`AI.generate` in `lib/ai.js`), including the `openai-compatible` provider which posts to `<Base URL>/chat/completions` using the API key stored in `chrome.storage.local`. There is no backend server; the only network calls are to the user-configured provider/Base URL and bundled `assets/*.json` seed data loaded via `chrome.runtime.getURL`.
 
 ## Important Notes
 
 - **No secrets in code** — API keys stored via Chrome storage, never committed
-- **X.com selectors may break** — If X.com updates DOM, selectors in `lib/dom.js` need updating
+- **X.com selectors may break** — If X.com updates its DOM, the selectors in `content.js` need updating
 - **Manifest V3** — Service worker lifecycle differs from background pages; use alarms for persistent tasks
 - **Character limit** — All tweet generators enforce 280-char limit via `lib/prompt.js`

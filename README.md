@@ -1,197 +1,140 @@
-# X AI Assistant - Chrome Extension
+# Postsmith - X AI Assistant
 
-A personal AI assistant for X (Twitter) that helps you generate high-quality tweets, replies, threads, and analyze your timeline.
+A Chrome extension (Manifest V3) that adds AI writing tools directly to X (Twitter): generate tweets, draft replies, and publish scheduled posts. No backend, no build step, no dependencies.
 
-## Features
+## What it does
 
-### Core Features
-- **AI Tweet Generator** - Generate tweets with 3 variations and quick topic templates
-- **AI Reply Generator** - Get 5 contextual reply options in different tones (Professional, Funny, Technical, Question, Agree)
-- **Rewrite Bar** - Transform your drafts with one click: Shorter, Viral, Technical, Professional, Funny, Persuasive, Fix Grammar, Better Hook
-- **Thread Generator** - Create 5-20 tweet threads from a single topic with proper numbering
-- **Timeline Analyzer** - Analyze up to 100 tweets for trends, engagement opportunities, and people to connect with
-- **Smart Reply Queue** - AI identifies high-value tweets, you approve or skip replies
-- **Daily Post Suggestions** - Get morning, afternoon, and evening tweet ideas based on your niche
-- **Style Learning** - Extract and learn your writing style from your timeline
+- **Generate tweets** from a topic or one of your saved quick topics, with tone, max length and hashtag controls. Returns two variations you can insert with one click.
+- **AI replies** on any post. Pick a reply style, optionally add your own input or draft, and the AI writes or polishes the reply for you, ready to insert.
+- **Reply types bar** in the full reply composer for one-click reply styles.
+- **Scheduled posts** with a per-post **Post Now** button in the popup. After posting, the post is marked as sent.
+- **Context menu reply**: select text on X, right-click, choose "Postsmith: Generate reply".
+- **Six providers**: OpenAI, OpenAI-compatible endpoints, Claude, Gemini, OpenRouter and local Ollama.
 
-### Technical Features
-- **Multi-Provider Support** - OpenAI, Claude, Gemini, OpenRouter, Ollama
-- **Keyboard Shortcuts** - Ctrl+Shift+G/R/T/A for quick actions
-- **Context Menu** - Right-click selected text to generate replies
-- **Real-time Rewrite** - Rewrite bar appears when you start typing
-- **Streaming Support** - Stream AI responses in real-time
-- **Persistent Settings** - Your API key, preferences, and style profile saved locally
+## Requirements
 
-## Installation
+- Chrome or another Chromium-based browser (Edge, Brave, Arc…)
+- An API key for a cloud provider, or a local model through Ollama / LM Studio (no key needed)
 
-1. Open Chrome and navigate to `chrome://extensions/`
-2. Enable "Developer mode" (toggle in top right)
-3. Click "Load unpacked"
-4. Select the `twitter-ai-extension` folder
-5. Pin the extension to your toolbar
+## Install (developer mode)
+
+1. Download or clone this repository.
+2. Open `chrome://extensions/`.
+3. Turn on **Developer mode** (top right).
+4. Click **Load unpacked** and select this folder.
+5. Pin the extension to the toolbar.
+
+There is no build step: the files in this folder are the extension.
 
 ## Setup
 
-1. Click the extension icon in your toolbar
-2. Click the settings (gear) button
-3. Select your AI provider
-4. Enter your API key
-5. Click "Save Settings"
-6. Click "Test API Connection" to verify
+1. Click the extension icon, then the gear (⚙️) to open Settings.
+2. Under **API Settings**, choose your **AI Provider**.
+3. Enter your **API key** (not needed for Ollama; optional for local OpenAI-compatible servers).
+4. Optionally set a **Model** name (the field shows the provider default), **Temperature** and **Max Tokens**.
+5. Click **Save Settings**, then **Test API Connection** to verify.
 
-## Keyboard Shortcuts
+### Provider notes
+
+| Provider | Default model | API key |
+|----------|---------------|---------|
+| OpenAI | `gpt-4o-mini` | Required |
+| OpenAI-Compatible API | any model name | Optional for local servers |
+| Claude (Anthropic) | `claude-3-5-haiku-20241022` | Required |
+| Gemini (Google) | `gemini-2.0-flash` | Required |
+| OpenRouter | `openai/gpt-4o-mini` | Required |
+| Ollama (local) | `llama3.2` | Not required |
+
+For **OpenAI-Compatible API**, set the Base URL too, e.g. `https://api.deepseek.com/v1`, `https://api.groq.com/openai/v1`, or `http://localhost:1234/v1` for LM Studio. Requests go to `<Base URL>/chat/completions`.
+
+## Using the extension
+
+### Generate a tweet
+1. Open x.com and click **Generate Tweet** above the compose box.
+2. Type a topic (or leave it empty), or click a quick topic chip.
+3. Adjust tone, max length and hashtags if you want.
+4. Click **Generate** and click one of the two results to insert it into the compose box.
+
+### AI reply
+1. Type a draft reply in a post's reply box if you have one (optional).
+2. Click **AI Reply** under the post (or a chip in the reply types bar).
+3. Choose a reply style, e.g. Ask Question, Give Suggestion, Humorous.
+4. Edit **Your input (optional)** if you want to change or add to the draft.
+5. Click **Generate Reply**, then **Insert Reply** to put it in the reply box.
+
+### Scheduled posts
+1. In Settings → **Post Management**, add posts with a date and text.
+2. Open the popup: today's posts appear under **Today's Schedule**.
+3. Click **📤 Post Now** under a post to publish it. The extension opens the X composer, fills the text, posts it and marks it **Sent**.
+
+The background worker can also post on an hourly alarm when `autoPostEnabled` is set in storage; by default posting is manual from the popup.
+
+### Keyboard shortcuts
 
 | Shortcut | Action |
 |----------|--------|
-| `Ctrl+Shift+G` | Generate tweet |
-| `Ctrl+Shift+R` | Generate reply |
-| `Ctrl+Shift+T` | Generate thread |
-| `Ctrl+Shift+A` | Analyze timeline |
-| `Escape` | Close any modal |
+| `Ctrl+Shift+G` | Open the tweet generator |
+| `Ctrl+Shift+R` | Open the reply helper |
 
-## Supported AI Providers
+Shortcuts can be changed at `chrome://extensions/shortcuts`.
 
-| Provider | Default Models | API Key |
-|----------|---------------|---------|
-| OpenAI | gpt-4o, gpt-4o-mini | Required |
-| Claude | claude-3-5-haiku, claude-3-opus | Required |
-| Gemini | gemini-2.0-flash, gemini-pro | Required |
-| OpenRouter | Various models | Required |
-| Ollama | llama3.2, mistral | Not required (local) |
+## Settings reference
 
-## Usage Guide
+- **API Settings** – provider, key, model, base/Ollama URL, temperature, max tokens, system prompt, import/export, clear data.
+- **Topics** – chips shown in the Generate Tweet dialog. Add, edit, disable or reset them.
+- **Post Management** – scheduled posts used by Today's Schedule and Post Now.
+- **Reply Types** – styles shown in the AI Reply dialog, each with an icon, description and style guide for the AI.
 
-### Generate Tweet
-1. Navigate to x.com
-2. Click "✨ Generate Tweet" in the compose area
-3. Enter a topic or select a quick template (Build in public, SaaS, AI, etc.)
-4. Click Generate
-5. Click any result to insert it into the compose box
-
-### Reply to Tweet
-1. Hover over any tweet
-2. Click "✨ AI Reply" button
-3. Wait for reply options to generate
-4. Click a tone filter (Professional, Funny, Technical, etc.)
-5. Click a reply to insert it
-
-### Use Rewrite
-1. Start typing in the compose box
-2. The rewrite bar appears below
-3. Click any rewrite option (Shorter, Viral, etc.)
-4. Your text is rewritten in place
-
-### Create Thread
-1. Click "🧵 Thread" in the compose area
-2. Enter your topic
-3. Select number of tweets (5-20)
-4. Click Generate Thread
-5. Click individual tweets to insert, or "Copy All" to copy the full thread
-
-### Analyze Timeline
-1. Scroll your timeline to load tweets
-2. Click "📊 Analyze TL" in the popup or press Ctrl+Shift+A
-3. View trends, engagement opportunities, and people to connect with
-
-### Learn Style
-1. Navigate to your profile or scroll your timeline
-2. Click "🎨 Learn Style" in the popup
-3. Your writing style is extracted and saved
-4. Future generations will mimic your voice
-
-### Smart Queue
-1. The AI periodically scans for high-engagement tweets
-2. View queue in the popup
-3. Approve, edit, or skip each suggested reply
-4. Nothing is posted without your approval
-
-## Privacy & Security
-
-- **Local Storage Only** - API keys stored in Chrome's local storage
-- **No Telemetry** - Zero analytics, tracking, or data collection
-- **No External CDN** - All code runs locally
-- **Direct API Calls** - Data only sent to your configured AI provider
-- **CSP Compliant** - Follows Content Security Policy guidelines
-
-## Project Structure
-
-```
-twitter-ai-extension/
-├── manifest.json          # Chrome extension manifest
-├── background.js          # Service worker for API calls
-├── content.js             # Content script for X.com
-├── inject.js              # Keyboard shortcut handler
-├── popup/
-│   ├── popup.html         # Popup UI
-│   ├── popup.js           # Popup logic
-│   └── popup.css          # Popup styles
-├── options/
-│   ├── options.html       # Settings page
-│   ├── options.js         # Settings logic
-│   └── options.css        # Settings styles
-├── lib/
-│   ├── ai.js              # AI provider abstraction
-│   ├── prompt.js          # Prompt templates
-│   ├── dom.js             # DOM utilities
-│   ├── storage.js         # Chrome storage wrapper
-│   ├── queue.js           # Reply queue manager
-│   └── utils.js           # General utilities
-├── icons/                 # Extension icons
-└── README.md              # This file
-```
+Everything is stored locally in `chrome.storage.local`; nothing is synced.
 
 ## Architecture
 
-### Provider Abstraction
-Each AI provider (OpenAI, Claude, etc.) implements the same `generate()` interface, making them interchangeable. Adding a new provider requires only creating a new class in `lib/ai.js`.
+- `content.js` runs on x.com. It injects the AI buttons and modals, reads posts and compose boxes from the page, and inserts generated text. It supports both the legacy X DOM (`data-testid` attributes) and the current one (`[data-post-avatar]`, `div[lang]`, plain `textarea` composers, `aria-label` buttons).
+- `background.js` is the service worker: it routes messages between the popup, settings page and content script, calls the AI providers, and runs the scheduled-post alarm and context menu.
+- `lib/ai.js` holds the provider classes behind one `generate()` interface; `lib/prompt.js` builds every prompt; `lib/storage.js` wraps `chrome.storage.local`.
+- `popup/` and `options/` are the toolbar popup and the settings page.
 
-### Content Script
-Runs on x.com/twitter.com pages. Handles:
-- Injecting AI buttons into the UI
-- Extracting tweet context
-- Managing modals and toasts
-- Inserting generated text
-
-### Background Service Worker
-Handles all API calls to keep content script lightweight. Manages:
-- AI provider communication
-- Queue management
-- Style learning
-- Alarm-based queue scanning
-
-### DOM Interaction
-Uses robust selectors (`data-testid`, ARIA attributes) to survive X's frequent UI updates. Falls back gracefully when elements aren't found.
-
-## Customization
-
-### System Prompt
-Edit the system prompt in Settings to change how the AI writes:
 ```
-You are an experienced SaaS founder, software engineer, and technical writer.
-Write engaging posts for X.
-Avoid clichés.
-Sound authentic.
-Never sound like AI.
+twitter-ai-extension/
+├── manifest.json
+├── background.js
+├── content.js
+├── lib/
+│   ├── ai.js
+│   ├── prompt.js
+│   └── storage.js
+├── popup/
+├── options/
+├── assets/            # sample settings/templates/style, quick start
+├── icons/
+└── README.md
 ```
 
-### Prompt Templates
-Customize templates in Settings for different content types:
-- Founder, Engineer, Funny, Technical, Motivational, Marketing, Question, Story, Personal, Announcement
+## Privacy
+
+- Your API key and settings stay in `chrome.storage.local`.
+- No analytics, tracking or telemetry.
+- No external CDN; all code is local.
+- The only network calls are to the AI provider (or Base URL) you configure.
 
 ## Troubleshooting
 
-| Issue | Solution |
-|-------|----------|
-| API key not working | Re-enter key in Settings and test connection |
-| Buttons not appearing | Refresh the X.com page |
-| Rewrite bar not showing | Type at least 10 characters in compose box |
-| Timeline analysis fails | Scroll to load more tweets first |
-| Style learning fails | View your profile page first |
+| Problem | Fix |
+|---------|-----|
+| API key not working | Re-enter it in Settings and click Test API Connection |
+| Buttons don't appear on x.com | Refresh the page; reload the extension at chrome://extensions |
+| AI returns an empty response | Raise Max Tokens (reasoning models can use the whole budget), or try a non-reasoning model |
+| Post Now can't find the composer | Make sure x.com is open and logged in in the active tab |
+| Reply helper can't find the reply box | Click Reply on the post first so the composer is open |
+
+X changes its interface often. If a button stops appearing, the selectors in `content.js` may need updating.
+
+## Development notes
+
+- No test framework or build step. `node --check <file>` validates syntax.
+- Load the folder unpacked and click the refresh icon on the extension card after changes. Reload x.com for content-script changes.
+- Manifest V3 service workers are short-lived; use the alarms API for anything that must persist.
 
 ## License
 
-Personal use only. Not for distribution.
-
-## Contributing
-
-This is a personal project. Forking is allowed for personal modifications.
+Personal use only. Not for distribution. Forking is allowed for personal modifications.
